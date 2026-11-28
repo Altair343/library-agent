@@ -9,9 +9,12 @@ authors = [
 requires-python = ">=3.12"
 dependencies = [
     "alembic>=1.13,<2",
+    "email-validator>=2.4.0",
     "fastapi>=0.165.0",
     "psycopg[binary]>=3.2,<4",
+    "pwdlib[argon2]>=0.4.2",
     "pydantic-settings>=2.16.3",
+    "pyjwt>=2.10,<3",
     "sqlalchemy[asyncio]>=2.0,<2.1",
     "uvicorn[standard]>=0.54.0",
 ]

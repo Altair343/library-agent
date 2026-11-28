@@ -1,14 +1,15 @@
 from typing import Annotated
 
-from fastapi import APIRouter, Path, Query, status
+from fastapi import APIRouter, Depends, Path, Query, status
 from fastapi.responses import JSONResponse
 
 from app.api.dependencies import BookServiceDep, SessionDep
+from app.auth.security import get_current_user
 from app.book.repository import BookRepository
 from app.book.schemas import BookCreate, BookPage, BookRead, BookUpdate
 from app.core.exceptions import BookError
 
-router = APIRouter()
+router = APIRouter(dependencies=[Depends(get_current_user)])
 
 
 @router.get("", response_model=BookPage, status_code=status.HTTP_200_OK)

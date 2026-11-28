@@ -29,6 +29,15 @@ class Settings(BaseSettings):
     db_pool_timeout: int = Field(default=10, ge=1, le=60)
     db_connect_timeout: int = Field(default=5, ge=1, le=60)
 
+    jwt_secret: SecretStr | None = Field(default=None, min_length=32)
+    jwt_issuer: str = "library-agent"
+    jwt_audience: str = "library-agent-api"
+    jwt_access_token_minutes: int = Field(
+        default=15,
+        ge=1,
+        le=60,
+    )
+
     @property
     def database_url(self) -> URL:
         return URL.create(

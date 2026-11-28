@@ -9,3 +9,11 @@ class BookError(Exception):
         self.detail = detail
         self.status_code = status_code
         super().__init__("BookError")
+
+
+class InvalidCredentialsError(Exception):
+    pass
+
+
+class InvalidAccessTokenError(Exception):
+    pass

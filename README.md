@@ -36,6 +36,16 @@ uv run python -m pytest tests/integration/test_products.py::test_list_books_retu
 uv run python -m pytest tests/integration/test_products.py::test_list_books_excludes_inactive -v
 ```
 
+## Accounts
+Create the first accounts <br>
+Administrator:
+```powershell
+uv run python -m scripts.create_user --email admin@example.com --role admin
+```
+Customer:
+```powershell
+uv run python -m scripts.create_user --email cliente@example.com --role customer
+```
 
 ## Verify the local API
 - Swagger UI: [http://127.0.0.1:8000/docs](http://127.0.0.1:8000/docs)
