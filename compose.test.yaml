@@ -1,0 +1,21 @@
+name: library-agent-tests
+
+services:
+  postgres-test:
+    image: ${LIBRARY_POSTGRES_IMAGE:?Define LIBRARY_POSTGRES_IMAGE}
+    environment:
+      POSTGRES_DB: library_agent_test
+      POSTGRES_USER: library_test
+      POSTGRES_PASSWORD: local_test_only
+    ports:
+      - "127.0.0.1:5434:5432"
+    tmpfs:
+      - /var/lib/postgresql/data
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - pg_isready -U library_test -d library_agent_test
+      interval: 2s
+      timeout: 3s
+      retries: 15
+      start_period: 5s

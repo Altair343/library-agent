@@ -17,6 +17,25 @@ uv run mypy app
 ```powershell
 docker-compose up -d --build
 ```
+## TEST
+```powershell
+docker compose -f compose.test.yaml up -d --wait
+```
+Comprehensive code quality
+```powershell
+uv run ruff check app tests --fix
+uv run ruff format app tests
+uv run mypy tests
+```
+
+Execute tests
+```powershell
+uv run python -m pytest -v
+
+uv run python -m pytest tests/integration/test_products.py::test_list_books_returns_empty_page -v
+uv run python -m pytest tests/integration/test_products.py::test_list_books_excludes_inactive -v
+```
+
 
 ## Verify the local API
 - Swagger UI: [http://127.0.0.1:8000/docs](http://127.0.0.1:8000/docs)
