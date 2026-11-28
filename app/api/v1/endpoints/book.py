@@ -41,12 +41,12 @@ async def get_book(
         return await service.get_book(isbn)
     except BookError as exc:
         return JSONResponse(
-            status_code=exc.status_code, content={"message": str(exc.detail)}
+            status_code=exc.status_code, content={"detail": str(exc.detail)}
         )
     except Exception:
         return JSONResponse(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            content={"message": "An error occurred while searching for the product"},
+            content={"detail": "An error occurred while searching for the product"},
         )
 
 
@@ -63,12 +63,12 @@ async def create_book(
         return await service.create_book(payload)
     except BookError as exc:
         return JSONResponse(
-            status_code=exc.status_code, content={"message": str(exc.detail)}
+            status_code=exc.status_code, content={"detail": str(exc.detail)}
         )
     except Exception:
         return JSONResponse(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            content={"message": "The book could not be created"},
+            content={"detail": "The book could not be created"},
         )
 
 
@@ -81,16 +81,16 @@ async def update_book(
     try:
         await service.update_product(isbn, payload)
         return JSONResponse(
-            status_code=status.HTTP_200_OK, content={"message": "Updated book"}
+            status_code=status.HTTP_200_OK, content={"detail": "Updated book"}
         )
     except BookError as exc:
         return JSONResponse(
-            status_code=exc.status_code, content={"message": str(exc.detail)}
+            status_code=exc.status_code, content={"detail": str(exc.detail)}
         )
     except Exception:
         return JSONResponse(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            content={"message": "An error occurred while updating product"},
+            content={"detail": "An error occurred while updating product"},
         )
 
 
@@ -102,14 +102,14 @@ async def delete_book(
     try:
         await service.delete(isbn)
         return JSONResponse(
-            status_code=status.HTTP_200_OK, content={"message": "Delete book"}
+            status_code=status.HTTP_200_OK, content={"detail": "Delete book"}
         )
     except BookError as exc:
         return JSONResponse(
-            status_code=exc.status_code, content={"message": str(exc.detail)}
+            status_code=exc.status_code, content={"detail": str(exc.detail)}
         )
     except Exception:
         return JSONResponse(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            content={"message": "An error occurred while deleting the product A"},
+            content={"detail": "An error occurred while deleting the product A"},
         )
