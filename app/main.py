@@ -1,5 +1,5 @@
 from collections.abc import AsyncGenerator
-from contextlib import asynccontextmanager
+from contextlib import AsyncExitStack, asynccontextmanager
 
 from fastapi import FastAPI
 
@@ -18,11 +18,15 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     @asynccontextmanager
     async def lifespan(application: FastAPI) -> AsyncGenerator[None, None]:
-        database = Database(config)
-        application.state.database = database
-        application.state.auth_service = await AuthService.create(database)
+        application.state.database = None
+        application.state.auth_service = None
 
         try:
+            async with AsyncExitStack() as stack:
+                database = Database(config)
+                stack.push_async_callback(database.close)
+                application.state.database = database
+                application.state.auth_service = await AuthService.create(database)
             yield
         finally:
             await database.close()
