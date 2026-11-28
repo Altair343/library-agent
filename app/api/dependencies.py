@@ -3,8 +3,7 @@ from typing import Annotated
 from fastapi import Depends, HTTPException, Request
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.auth.schemas import CurrentUser
-from app.auth.security import get_auth_settings, require_admin
+from app.auth.security import get_auth_settings
 from app.auth.service import AuthService
 from app.book.service import BookService
 from app.core.config import Settings
@@ -33,8 +32,6 @@ BookServiceDep = Annotated[
     BookService,
     Depends(get_product_service),
 ]
-
-AdminUserDep = Annotated[CurrentUser, Depends(require_admin)]
 
 AuthSettingsDep = Annotated[Settings, Depends(get_auth_settings)]
 AuthServiceDep = Annotated[AuthService, Depends(get_auth_service)]

@@ -4,7 +4,7 @@ from fastapi import APIRouter, Depends, Path, Query, status
 from fastapi.responses import JSONResponse
 
 from app.api.dependencies import BookServiceDep, SessionDep
-from app.auth.security import get_current_user
+from app.auth.security import get_current_user, require_admin
 from app.book.repository import BookRepository
 from app.book.schemas import BookCreate, BookPage, BookRead, BookUpdate
 from app.core.exceptions import BookError
@@ -55,6 +55,7 @@ async def get_book(
     "",
     response_model=BookRead,
     status_code=status.HTTP_201_CREATED,
+    dependencies=[Depends(require_admin)],
 )
 async def create_book(
     payload: BookCreate,
@@ -73,7 +74,11 @@ async def create_book(
         )
 
 
-@router.patch("/{isbn}", response_model=BookRead)
+@router.patch(
+    "/{isbn}",
+    response_model=BookRead,
+    dependencies=[Depends(require_admin)],
+)
 async def update_book(
     isbn: Annotated[str, Path(min_length=1)],
     payload: BookUpdate,
@@ -95,7 +100,10 @@ async def update_book(
         )
 
 
-@router.delete("/{isbn}")
+@router.delete(
+    "/{isbn}",
+    dependencies=[Depends(require_admin)],
+)
 async def delete_book(
     isbn: Annotated[str, Path(min_length=1)],
     service: BookServiceDep,
