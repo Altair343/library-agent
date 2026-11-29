@@ -20,8 +20,8 @@ class Settings(BaseSettings):
 
     db_host: str = Field(default="localhost", min_length=1)
     db_port: int = Field(default=5433, ge=1, le=65535)
-    db_name: str = Field(default="shop_agent", min_length=1)
-    db_user: str = Field(default="shop_local_admin", min_length=1)
+    db_name: str = Field(default="library_agent", min_length=1)
+    db_user: str = Field(default="library_local_admin", min_length=1)
     db_password: SecretStr = Field(min_length=1)
 
     db_pool_size: int = Field(default=5, ge=1, le=20)
@@ -37,6 +37,12 @@ class Settings(BaseSettings):
         ge=1,
         le=60,
     )
+
+    ai_enabled: bool = False
+    openai_api_key: SecretStr | None = None
+    ai_model: str = Field(default="gpt-4.1-mini", min_length=1)
+    ai_timeout_seconds: float = Field(default=30.0, gt=0, le=120)
+    ai_max_output_tokens: int = Field(default=500, ge=64, le=2000)
 
     @property
     def database_url(self) -> URL:

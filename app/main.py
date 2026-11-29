@@ -2,9 +2,11 @@ from collections.abc import AsyncGenerator
 from contextlib import AsyncExitStack, asynccontextmanager
 
 from fastapi import FastAPI
+from openai import AsyncOpenAI
 
 from app.api.health import router as health_router
 from app.api.v1.router import api_router
+from app.assistant.service import AssistantService
 from app.auth.service import AuthService
 from app.core.config import Settings, get_settings
 from app.db.session import Database
@@ -13,11 +15,18 @@ from app.db.session import Database
 def create_app(settings: Settings | None = None) -> FastAPI:
     config = settings if settings is not None else get_settings()
 
-    if config.jwt_secret is None:
-        raise ValueError("SHOP_JWT_SECRET is required when AI is enabled")
+    if config.ai_enabled and (
+        config.openai_api_key is None
+        or not config.openai_api_key.get_secret_value().strip()
+    ):
+        raise ValueError("LIBRARY_OPENAI_API_KEY is required when AI is enabled")
+
+    if config.ai_enabled and config.jwt_secret is None:
+        raise ValueError("LIBRARY_JWT_SECRET is required when AI is enabled")
 
     @asynccontextmanager
     async def lifespan(application: FastAPI) -> AsyncGenerator[None, None]:
+        application.state.assistant_service = None
         application.state.database = None
         application.state.auth_service = None
 
@@ -27,9 +36,27 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 stack.push_async_callback(database.close)
                 application.state.database = database
                 application.state.auth_service = await AuthService.create(database)
-            yield
+
+                if config.ai_enabled:
+                    if config.openai_api_key is None:
+                        raise RuntimeError("Missing OpenAI API key")
+
+                    openai_client = await stack.enter_async_context(
+                        AsyncOpenAI(
+                            api_key=(config.openai_api_key.get_secret_value()),
+                            timeout=config.ai_timeout_seconds,
+                            max_retries=0,
+                        )
+                    )
+
+                    application.state.assistant_service = AssistantService(
+                        client=openai_client,
+                        settings=config,
+                    )
+
+                yield
         finally:
-            await database.close()
+            application.state.assistant_service = None
             application.state.database = None
             application.state.auth_service = None
 

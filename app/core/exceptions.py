@@ -17,3 +17,7 @@ class InvalidCredentialsError(Exception):
 
 class InvalidAccessTokenError(Exception):
     pass
+
+
+class InvalidAssistantOutputError(Exception):
+    pass
