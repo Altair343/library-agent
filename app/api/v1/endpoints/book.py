@@ -35,7 +35,7 @@ async def list_books(
 
 @router.get("/{isbn}", response_model=BookRead, status_code=status.HTTP_200_OK)
 async def get_book(
-    isbn: Annotated[str, Path(gt="")],
+    isbn: Annotated[str, Path(min_length=1)],
     service: BookServiceDep,
 ) -> BookRead | JSONResponse:
     try:
@@ -83,7 +83,7 @@ async def update_book(
     isbn: Annotated[str, Path(min_length=1)],
     payload: BookUpdate,
     service: BookServiceDep,
-) -> JSONResponse:
+) -> BookRead | JSONResponse:
     try:
         await service.update_product(isbn, payload)
         return JSONResponse(

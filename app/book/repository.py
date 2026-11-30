@@ -1,16 +1,29 @@
 from sqlalchemy import delete as sql_delete
 from sqlalchemy import select
-from sqlalchemy import update as sql_update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.engine import ScalarResult
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import selectinload
 
 from app.book.models import Book
 from app.book.schemas import BookCreate, BookUpdate
+from app.genre.tools import get_genres_by_ids
 
 
 class BookRepository:
-    def __init__(self, session: AsyncSession) -> None:
+    """Read and write books and manage their genre associations.
+
+    ISBN lookups and list queries return active books with their genres loaded.
+    Deletion uses the ISBN and can also delete an inactive book.
+
+    Write operations use the provided session's transaction. The caller is
+    responsible for committing or rolling back that transaction.
+    """
+
+    def __init__(
+        self,
+        session: AsyncSession,
+    ) -> None:
         self.session = session
 
     async def list_active(
@@ -19,22 +32,26 @@ class BookRepository:
         limit: int,
         offset: int,
     ) -> tuple[list[Book], bool]:
-        """Retrieve a page of active books ordered by ID in ascending order.
+        """Retrieve a page of active books with their genres loaded.
+
+        Order the books by ID in ascending order and fetch one extra row to
+        determine whether more results follow the page.
 
         Args:
-            limit: Maximum number of books to return in the page.
-            offset: Number of active books to skip from the beginning of the results.
+            limit: Maximum number of books to return on the page.
+            offset: Number of active books to skip from the start of the result set.
 
         Returns:
-            tuple[list[Book], bool]: The books on the page and a flag indicating
-                whether more active books follow. The query requests one extra row
-                to determine the flag's value.
+            tuple[list[Book], bool]: The books on the page and a flag that is
+                `True` if at least one more active book follows the page.
 
         Raises:
-            sqlalchemy.exc.SQLAlchemyError: If the database query fails.
+            sqlalchemy.exc.SQLAlchemyError: If the book query fails or the
+                books' genres cannot be loaded.
         """
         statement = (
             select(Book)
+            .options(selectinload(Book.genres))
             .where(Book.is_active.is_(True))
             .order_by(Book.id)
             .offset(offset)
@@ -42,91 +59,137 @@ class BookRepository:
         )
 
         result = await self.session.scalars(statement)
-        products = list(result.all())
-        has_more = len(products) > limit
+        books = list(result.all())
 
-        return products[:limit], has_more
+        return books[:limit], len(books) > limit
 
     async def get_active_by_isbn(
         self,
         isbn: str,
     ) -> Book | None:
-        """Find an active book by its isbn.
+        """Look up an active book by ISBN and load its genres.
 
         Args:
-            isbn: The isbn of the book to look up.
+            isbn: ISBN of the book to look up.
 
         Returns:
-            Book | None: The book if it exists and is active, or `None` if no book
-                has that isbn or the book is inactive.
+            Book | None: The active book with its genres loaded, or `None` if no
+                book has the given ISBN or the book is inactive.
 
         Raises:
-            sqlalchemy.exc.SQLAlchemyError: If the database query fails.
+            sqlalchemy.exc.SQLAlchemyError: If the book lookup fails or its genres
+                cannot be loaded.
         """
-        statement = select(Book).where(
-            Book.isbn == isbn,
-            Book.is_active.is_(True),
+        statement = (
+            select(Book)
+            .options(selectinload(Book.genres))
+            .where(
+                Book.isbn == isbn,
+                Book.is_active.is_(True),
+            )
         )
 
         result = await self.session.scalars(statement)
         return result.one_or_none()
 
     async def create(self, payload: BookCreate) -> Book | None:
-        """Insert a book if its ISBN is unique.
+        """Insert a book and assign the specified genres to it.
 
-        The method uses the current transaction. The caller is responsible for
-        committing it.
+        Insert the book's fields and use `genre_ids` to populate the `genres`
+        relationship. If the ISBN conflicts with an existing record, skip the
+        insert and return `None` before looking up the genres.
 
         Args:
-            payload: Data for the book to insert.
+            payload: Data for the new book and IDs of the genres to assign to it.
 
         Returns:
-            Book | None: The inserted book, or `None` if PostgreSQL skips the
-                insert because of an ISBN conflict.
+            Book | None: The new book with its `genres` relationship loaded, or
+                `None` if the insert was skipped due to an ISBN conflict.
 
         Raises:
-            sqlalchemy.exc.SQLAlchemyError: If the operation fails, for example,
-                because the connection is lost or the insert violates another
-                database constraint.
+            BookError: If any requested genre ID does not exist.
+            sqlalchemy.exc.SQLAlchemyError: If the book insert, genre lookup, or
+                write to the book-genre association table fails.
         """
+        book_values = payload.model_dump(exclude={"genre_ids"})
+
         statement = (
             insert(Book)
-            .values(**payload.model_dump())
+            .values(**book_values)
             .on_conflict_do_nothing(index_elements=[Book.isbn])
             .returning(Book)
         )
 
         result: ScalarResult[Book] = await self.session.scalars(statement)
-        return result.one_or_none()
+        book = result.one_or_none()
+
+        if book is None:
+            return None
+
+        await self.session.refresh(book, attribute_names=["genres"])
+
+        if payload.genre_ids:
+            book.genres = await get_genres_by_ids(self.session, payload.genre_ids)
+            await self.session.flush()
+
+        return book
 
     async def update(self, isbn: str, payload: BookUpdate) -> Book | None:
-        """Update an active book by ISBN.
+        """Partially update an active book by its current ISBN.
 
-        Only fields explicitly supplied in the payload are updated.
-        An empty payload returns the current book without modifying it.
+        If the payload is empty, return the result of the ISBN lookup. If it
+        contains changes, lock the book's row with `FOR UPDATE` before applying them.
+
+        If `genre_ids` is omitted, preserve the book's current genres. If a list
+        is provided, replace the existing associations with the genres in that
+        list. An empty list removes all genre associations for the book.
 
         Args:
-            isbn: ISBN of the book to update.
-            payload: Fields to update and their new values.
+            isbn: Current ISBN of the book to update.
+            payload: Fields explicitly provided for the update.
 
         Returns:
-            Book | None: The book with its current values, or `None` if
-                no active book has the given ISBN.
+            Book | None: The book with its genres loaded and any changes applied
+                in the current transaction, or `None` if no book has the given
+                ISBN or the book is inactive.
 
         Raises:
-            sqlalchemy.exc.SQLAlchemyError: If the database operation fails.
+            BookError: If any requested genre ID does not exist.
+            sqlalchemy.exc.SQLAlchemyError: If querying or updating the book or
+                its genre associations fails.
         """
-        changes = payload.model_dump(exclude_unset=True)
-
-        if not changes:
+        if not payload.model_fields_set:
             return await self.get_active_by_isbn(isbn)
 
         statement = (
-            sql_update(Book).where(Book.isbn == isbn).values(changes).returning(Book)
+            select(Book)
+            .options(selectinload(Book.genres))
+            .where(
+                Book.isbn == isbn,
+                Book.is_active.is_(True),
+            )
+            .with_for_update()
         )
 
-        result: ScalarResult[Book] = await self.session.scalars(statement)
-        return result.one_or_none()
+        result = await self.session.scalars(statement)
+        book = result.one_or_none()
+
+        if book is None:
+            return None
+
+        if "genre_ids" in payload.model_fields_set:
+            book.genres = await get_genres_by_ids(self.session, payload.genre_ids)
+
+        changes = payload.model_dump(
+            exclude_unset=True,
+            exclude={"genre_ids"},
+        )
+
+        for field_name, value in changes.items():
+            setattr(book, field_name, value)
+
+        await self.session.flush()
+        return book
 
     async def delete(self, isbn: str) -> bool:
         """Permanently delete a book by ISBN.

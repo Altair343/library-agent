@@ -6,16 +6,20 @@ from psycopg.errors import UniqueViolation
 from sqlalchemy.exc import IntegrityError
 
 from app.api.dependencies import GenreServiceDep, SessionDep
-from app.auth.security import require_admin
+from app.auth.security import get_current_user, require_admin
 from app.core.exceptions import BookError
 from app.genre.repository import GenreRepository
 from app.genre.schemas import GenreCreate, GenrePage, GenreRead, GenreUpdate
 
-router = APIRouter()
-# router = APIRouter(dependencies=[Depends(get_current_user)])
+router = APIRouter(dependencies=[Depends(get_current_user)])
 
 
-@router.get("", response_model=GenrePage, status_code=status.HTTP_200_OK)
+@router.get(
+    "",
+    response_model=GenrePage,
+    dependencies=[Depends(require_admin)],
+    status_code=status.HTTP_200_OK,
+)
 async def list_genre(
     session: SessionDep,
     limit: Annotated[int, Query(ge=1, le=100)] = 20,

@@ -18,6 +18,7 @@ class BookRead(BaseModel):
     title: str
     isbn: str | None
     description: str | None
+    author: str | None
     stock: int
     date_publication: str | None
     created_at: datetime
@@ -38,6 +39,7 @@ class BookCreate(BaseModel):
     ]
     isbn: str | None
     description: str | None
+    author: str | None
     stock: int
     date_publication: str | None
     genre_ids: GenreIds = Field(default_factory=list)
@@ -49,6 +51,7 @@ class BookUpdate(BaseModel):
     title: str | None = None
     isbn: str | None = None
     description: str | None = None
+    author: str | None
     stock: int | None = None
     date_publication: str | None = None
     genre_ids: GenreIds = Field(default_factory=list)
