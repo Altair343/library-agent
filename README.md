@@ -37,6 +37,7 @@ uv run python -m pytest tests/integration/test_products.py::test_list_books_excl
 uv run python -m pytest tests/integration/test_auth.py -v
 uv run python -m pytest tests/unit/test_auth.py -v
 uv run python -m pytest tests/unit/test_user_credentials.py -v
+uv run python -m pytest tests/unit/test_assistant_http.py -v
 ```
 
 ## Accounts

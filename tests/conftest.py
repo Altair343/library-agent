@@ -47,6 +47,11 @@ def test_settings() -> Settings:
         db_max_overflow=0,
         db_pool_timeout=5,
         db_connect_timeout=5,
+        ai_enabled=False,
+        openai_api_key=None,
+        jwt_secret=SecretStr("integration-test-secret-" * 4),
+        jwt_issuer="library-agent",
+        jwt_audience="library-agent-api",
     )
 
 

@@ -8,7 +8,8 @@ from app.users.credentials import (
 
 
 def test_email_normalization() -> None:
-    """Verify that email normalization trims surrounding spaces and lowercases the address.
+    """Verify that email normalization trims surrounding spaces
+    and lowercases the address.
 
     Check that `"  DEMO@EXAMPLE.COM  "` becomes `"demo@example.com"`,
     with both the local part and the domain in lowercase.
