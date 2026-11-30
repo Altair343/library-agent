@@ -10,9 +10,10 @@ from sqlalchemy import (
     func,
     text,
 )
-from sqlalchemy.orm import Mapped, mapped_column
+from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db.base import Base
+from app.genre.models import Genre, book_genre
 
 
 class Book(Base):
@@ -42,6 +43,16 @@ class Book(Base):
         String(24),
         unique=True,
         nullable=True,
+    )
+
+    author: Mapped[str | None] = mapped_column(
+        String(100),
+        nullable=True,
+    )
+
+    genres: Mapped[list[Genre]] = relationship(
+        secondary=book_genre,
+        passive_deletes=True,
     )
 
     description: Mapped[str | None] = mapped_column(

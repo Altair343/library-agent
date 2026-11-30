@@ -1,11 +1,19 @@
 from datetime import datetime
 from typing import Annotated
 
-from pydantic import BaseModel, ConfigDict, StringConstraints
+from pydantic import (
+    BaseModel,
+    ConfigDict,
+    Field,
+    StringConstraints,
+)
+
+from app.genre.schemas import GenreIds, GenreRead
 
 
 class BookRead(BaseModel):
     model_config = ConfigDict(from_attributes=True)
+
     id: int
     title: str
     isbn: str | None
@@ -13,6 +21,7 @@ class BookRead(BaseModel):
     stock: int
     date_publication: str | None
     created_at: datetime
+    genres: list[GenreRead]
 
 
 class BookPage(BaseModel):
@@ -31,6 +40,7 @@ class BookCreate(BaseModel):
     description: str | None
     stock: int
     date_publication: str | None
+    genre_ids: GenreIds = Field(default_factory=list)
 
 
 class BookUpdate(BaseModel):
@@ -41,3 +51,4 @@ class BookUpdate(BaseModel):
     description: str | None = None
     stock: int | None = None
     date_publication: str | None = None
+    genre_ids: GenreIds = Field(default_factory=list)

@@ -137,7 +137,7 @@ def clean_database(migrated_database: Engine) -> Iterator[Engine]:
     Raises:
         sqlalchemy.exc.SQLAlchemyError: If either cleanup transaction fails.
     """
-    statement = text("TRUNCATE TABLE book, users RESTART IDENTITY")
+    statement = text("TRUNCATE TABLE genre, book_genre, book, users RESTART IDENTITY")
 
     with migrated_database.begin() as connection:
         connection.execute(statement)

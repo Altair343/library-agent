@@ -11,6 +11,7 @@ from app.auth.service import AuthService
 from app.book.service import BookService
 from app.core.config import Settings
 from app.db.session import get_session
+from app.genre.service import GenreService
 
 # Inject the async session that get_session opens and closes for the request.
 SessionDep = Annotated[AsyncSession, Depends(get_session)]
@@ -26,6 +27,18 @@ def get_product_service(session: SessionDep) -> BookService:
         BookService: A new book service instance that uses the provided session.
     """
     return BookService(session)
+
+
+def get_genre_service(session: SessionDep) -> GenreService:
+    """Create a genre service using the request's database session.
+
+    Args:
+        session: Asynchronous SQLAlchemy session provided by `get_session`.
+
+    Returns:
+        GenreService: A new genre service instance that uses the provided session.
+    """
+    return GenreService(session)
 
 
 def get_auth_service(request: Request) -> AuthService:
@@ -93,6 +106,12 @@ AssistantServiceDep = Annotated[
 BookServiceDep = Annotated[
     BookService,
     Depends(get_product_service),
+]
+
+# Inject a Genre service created with the request's database session.
+GenreServiceDep = Annotated[
+    GenreService,
+    Depends(get_genre_service),
 ]
 
 # Inject the settings used for authentication.
