@@ -224,3 +224,27 @@ async def require_admin(
         )
 
     return current_user
+
+
+async def require_customer(
+    current_user: CurrentUserDep,
+) -> CurrentUser:
+    """Require the customer role to access the route.
+
+    Args:
+        current_user: Authenticated user provided by `get_current_user`.
+
+    Returns:
+        CurrentUser: The authenticated customer.
+
+    Raises:
+        HTTPException: HTTP 403 if the authenticated user's role differs
+            from `UserRole.CUSTOMER`.
+    """
+    if current_user.role != UserRole.CUSTOMER:
+        raise HTTPException(
+            status_code=403,
+            detail="Customer permissions required",
+        )
+
+    return current_user

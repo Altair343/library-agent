@@ -8,7 +8,14 @@ class BookError(Exception):
     def __init__(self, detail: str, status_code: int):
         self.detail = detail
         self.status_code = status_code
-        super().__init__("BookError")
+        super().__init__(detail)
+
+
+class LoanError(Exception):
+    def __init__(self, detail: str, status_code: int) -> None:
+        self.detail = detail
+        self.status_code = status_code
+        super().__init__(detail)
 
 
 class InvalidCredentialsError(Exception):

@@ -12,6 +12,7 @@ from app.book.service import BookService
 from app.core.config import Settings
 from app.db.session import get_session
 from app.genre.service import GenreService
+from app.loan.service import LoanService
 
 # Inject the async session that get_session opens and closes for the request.
 SessionDep = Annotated[AsyncSession, Depends(get_session)]
@@ -95,6 +96,24 @@ def get_assistant_service(request: Request) -> AssistantService:
 
     return service
 
+
+def get_loan_service(session: SessionDep) -> LoanService:
+    """Create a loan service using the request's database session.
+
+    Args:
+            session: Asynchronous SQLAlchemy session provided by `get_session`.
+
+        Returns:
+            LoanService: A new genre service instance that uses the provided session.
+    """
+    return LoanService(session)
+
+
+# Inject the loan service registered in the application state.
+LoanServiceDep = Annotated[
+    LoanService,
+    Depends(get_loan_service),
+]
 
 # Inject the assistant service registered in the application state.
 AssistantServiceDep = Annotated[
