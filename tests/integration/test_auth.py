@@ -159,7 +159,8 @@ def test_disabling_user_rejects_existing_token_and_login(
     clean_database: Engine,
     auth_user_id: UUID,
 ) -> None:
-    """Verify that deactivating an account prevents its token from being used and blocks login.
+    """Verify that deactivating an account prevents its token from being
+    used and blocks login.
 
     Issues an access token while the account is active, then commits the
     change to `is_active=False` in the database. Checks that both the

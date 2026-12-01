@@ -37,6 +37,7 @@ uv run python -m pytest tests/integration/test_products.py::test_list_books_retu
 uv run python -m pytest tests/integration/test_products.py::test_list_books_excludes_inactive -v
 uv run python -m pytest tests/integration/test_products.py -v
 uv run python -m pytest tests/integration/test_auth.py -v
+uv run python -m pytest tests/integration/test_loan_routes.py -v
 
 uv run python -m pytest tests/unit/test_auth.py -v
 uv run python -m pytest tests/unit/test_user_credentials.py -v

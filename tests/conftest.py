@@ -14,9 +14,8 @@ from pydantic import SecretStr
 from sqlalchemy import Engine, create_engine, insert, text
 
 from app.book.models import Book
-from app.genre.models import book_genre
 from app.core.config import Settings
-from app.genre.models import Genre
+from app.genre.models import Genre, book_genre
 from app.main import create_app
 from app.users.credentials import hash_password
 from app.users.models import User, UserRole
@@ -145,8 +144,17 @@ def clean_database(migrated_database: Engine) -> Iterator[Engine]:
     Raises:
         sqlalchemy.exc.SQLAlchemyError: If either cleanup transaction fails.
     """
-    statement = text("TRUNCATE TABLE book_genre, book, genre, users RESTART IDENTITY")
-
+    statement = text(
+        """
+        TRUNCATE TABLE
+            book_loan,
+            book_genre,
+            book,
+            genre,
+            users
+        RESTART IDENTITY
+        """
+    )
     with migrated_database.begin() as connection:
         connection.execute(statement)
 
@@ -208,6 +216,7 @@ def seeded_books(
                 " profunda crisis existencial"
             ),
             "stock": 2,
+            "loan": 0,
             "date_publication": "28 de mayo de 2026",
             "is_active": True,
         },
@@ -221,6 +230,7 @@ def seeded_books(
                 "incomunicación,"
             ),
             "stock": 3,
+            "loan": 0,
             "date_publication": "6 de junio de 2024",
             "is_active": True,
         },
@@ -230,6 +240,7 @@ def seeded_books(
             "author": "Charles Baudelaire",
             "description": "Las Flores Del Mal",
             "stock": 4,
+            "loan": 1,
             "date_publication": "",
             "is_active": False,
         },
