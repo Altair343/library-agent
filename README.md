@@ -23,8 +23,8 @@ docker compose -f compose.test.yaml up -d --wait
 ```
 Comprehensive code quality
 ```powershell
-uv run ruff check app tests --fix
-uv run ruff format app tests
+uv run ruff check tests --fix
+uv run ruff format tests
 uv run mypy tests
 ```
 
@@ -32,9 +32,12 @@ Execute tests
 ```powershell
 uv run python -m pytest -v
 
+
 uv run python -m pytest tests/integration/test_products.py::test_list_books_returns_empty_page -v
 uv run python -m pytest tests/integration/test_products.py::test_list_books_excludes_inactive -v
+uv run python -m pytest tests/integration/test_products.py -v
 uv run python -m pytest tests/integration/test_auth.py -v
+
 uv run python -m pytest tests/unit/test_auth.py -v
 uv run python -m pytest tests/unit/test_user_credentials.py -v
 uv run python -m pytest tests/unit/test_assistant_http.py -v

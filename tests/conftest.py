@@ -2,19 +2,27 @@ import asyncio
 import os
 import subprocess
 import sys
-from collections.abc import Iterator
+from collections.abc import Generator, Iterator
+from contextlib import contextmanager
 from pathlib import Path
+from uuid import uuid4
 
 import pytest
+from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from pydantic import SecretStr
 from sqlalchemy import Engine, create_engine, insert, text
 
 from app.book.models import Book
+from app.genre.models import book_genre
 from app.core.config import Settings
+from app.genre.models import Genre
 from app.main import create_app
+from app.users.credentials import hash_password
+from app.users.models import User, UserRole
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
+TEST_LOGIN_PASSWORD = "BpViz#868BI600000000"
 
 
 @pytest.fixture(scope="session")
@@ -120,8 +128,8 @@ def migrated_database(test_settings: Settings) -> Iterator[Engine]:
 
 @pytest.fixture
 def clean_database(migrated_database: Engine) -> Iterator[Engine]:
-    """Clear the book, xx tables before and after each
-    test that uses this fixture.
+    """Clear books, genres, book-genre links, and users
+    before and after each test.
 
     Run `TRUNCATE TABLE nameTable RESTART IDENTITY` in two separate transactions.
     Each cleanup removes all rows and restarts the sequences owned by the
@@ -137,7 +145,7 @@ def clean_database(migrated_database: Engine) -> Iterator[Engine]:
     Raises:
         sqlalchemy.exc.SQLAlchemyError: If either cleanup transaction fails.
     """
-    statement = text("TRUNCATE TABLE genre, book_genre, book, users RESTART IDENTITY")
+    statement = text("TRUNCATE TABLE book_genre, book, genre, users RESTART IDENTITY")
 
     with migrated_database.begin() as connection:
         connection.execute(statement)
@@ -150,8 +158,31 @@ def clean_database(migrated_database: Engine) -> Iterator[Engine]:
 
 
 @pytest.fixture
-def seeded_books(clean_database: Engine) -> dict[str, int]:
-    """Insert two active books and one inactive book for catalog tests.
+def seeded_genres(clean_database: Engine) -> dict[str, int]:
+    """Insert catalog genres and return their database IDs keyed by name."""
+    rows = [
+        {"name": "Clásicos"},
+        {"name": "Fantasía"},
+        {"name": "Poesía"},
+        {"name": "Terror"},
+    ]
+
+    statement = insert(Genre).returning(Genre.name, Genre.id)
+
+    with clean_database.begin() as connection:
+        result = connection.execute(statement, rows)
+        genre_ids = {name: genre_id for name, genre_id in result}
+
+    return genre_ids
+
+
+@pytest.fixture
+def seeded_books(
+    clean_database: Engine,
+    seeded_genres: dict[str, int],
+) -> dict[str, int]:
+    """Insert two active books and one inactive book with authors and
+        genres for catalog tests.
 
     Insert all three books in a single transaction and use `RETURNING` to
     retrieve each book's assigned ID. Commit the transaction before returning
@@ -159,7 +190,7 @@ def seeded_books(clean_database: Engine) -> dict[str, int]:
 
     Args:
         clean_database: Engine for the test database with an empty `book` table.
-
+        seeded_genres:
     Returns:
         dict[str, int]: A mapping from each book's ISBN to its database ID.
 
@@ -171,8 +202,11 @@ def seeded_books(clean_database: Engine) -> dict[str, int]:
         {
             "title": "La muerte de Ivan Ilich",
             "isbn": "9788491058366",
-            "description": "A los cuarenta y un años de edad, Lev Tólstoi sufrió una"
-            " profunda crisis existencial",
+            "author": "Lev Tólstoi",
+            "description": (
+                "A los cuarenta y un años de edad, Lev Tólstoi sufrió una"
+                " profunda crisis existencial"
+            ),
             "stock": 2,
             "date_publication": "28 de mayo de 2026",
             "is_active": True,
@@ -180,8 +214,12 @@ def seeded_books(clean_database: Engine) -> dict[str, int]:
         {
             "title": "La Metamorfosis",
             "isbn": "9788446054733",
-            "description": "En la que su protagonista, el viajante Gregor Samsa, "
-            "convertido en un bicho enorme y sumido en la más absoluta incomunicación,",
+            "author": "Franz Kafka",
+            "description": (
+                "En la que su protagonista, el viajante Gregor Samsa, "
+                "convertido en un bicho enorme y sumido en la más absoluta "
+                "incomunicación,"
+            ),
             "stock": 3,
             "date_publication": "6 de junio de 2024",
             "is_active": True,
@@ -189,6 +227,7 @@ def seeded_books(clean_database: Engine) -> dict[str, int]:
         {
             "title": "Las Flores Del Mal",
             "isbn": "9788410109681",
+            "author": "Charles Baudelaire",
             "description": "Las Flores Del Mal",
             "stock": 4,
             "date_publication": "",
@@ -196,17 +235,77 @@ def seeded_books(clean_database: Engine) -> dict[str, int]:
         },
     ]
 
-    identifiers: dict[str, int] = {}
+    genres_by_isbn = {
+        "9788491058366": ["Clásicos"],
+        "9788446054733": ["Clásicos", "Fantasía"],
+        "9788410109681": ["Poesía"],
+    }
+
+    book_ids: dict[str, int] = {}
 
     with clean_database.begin() as connection:
         for row in rows:
-            book_id = connection.execute(
-                insert(Book).values(**row).returning(Book.id)
-            ).scalar_one()
+            statement = insert(Book).values(**row).returning(Book.id)
+            book_id = connection.execute(statement).scalar_one()
+            book_ids[str(row["isbn"])] = book_id
 
-            identifiers[str(row["isbn"])] = book_id
+        links = [
+            {"book_id": book_ids[isbn], "genre_id": seeded_genres[genre_name]}
+            for isbn, genre_names in genres_by_isbn.items()
+            for genre_name in genre_names
+        ]
+        connection.execute(insert(book_genre), links)
 
-    return identifiers
+    return book_ids
+
+
+def _build_client(application: FastAPI) -> TestClient:
+    """Build a test client using the project's Windows event-loop settings."""
+    return TestClient(
+        application,
+        backend="asyncio",
+        backend_options={"loop_factory": asyncio.SelectorEventLoop},
+    )
+
+
+@contextmanager
+def _authenticated_client(
+    settings: Settings,
+    database: Engine,
+    role: UserRole,
+) -> Generator[TestClient, None, None]:
+    """Create an active test user, log in, and yield a Bearer-authenticated client."""
+    email = f"{role.value}@example.com"
+    password_hash = hash_password(TEST_LOGIN_PASSWORD)
+
+    # Commit before login so the API can read the user from its own session.
+    with database.begin() as connection:
+        connection.execute(
+            insert(User).values(
+                id=uuid4(),
+                email=email,
+                password_hash=password_hash,
+                role=role.value,
+                is_active=True,
+            )
+        )
+
+    with _build_client(create_app(settings)) as test_client:
+        response = test_client.post(
+            "/api/v1/auth/login",
+            json={"email": email, "password": TEST_LOGIN_PASSWORD},
+        )
+
+        assert response.status_code == 200, (
+            f"Test login failed for role {role.value}: "
+            f"HTTP {response.status_code} {response.text}"
+        )
+
+        access_token = response.json()["access_token"]
+        assert isinstance(access_token, str) and access_token
+
+        test_client.headers["Authorization"] = f"Bearer {access_token}"
+        yield test_client
 
 
 @pytest.fixture
@@ -228,13 +327,34 @@ def client(
         TestClient: An HTTP client ready to use after application startup.
             Exiting the context triggers application shutdown.
     """
-    application = create_app(test_settings)
+    """Provide an anonymous client with a clean integration database."""
+    with _build_client(create_app(test_settings)) as test_client:
+        yield test_client
 
-    with TestClient(
-        application,
-        backend="asyncio",
-        backend_options={
-            "loop_factory": asyncio.SelectorEventLoop,
-        },
+
+@pytest.fixture
+def reader_client(
+    test_settings: Settings,
+    clean_database: Engine,
+) -> Iterator[TestClient]:
+    """Provide an authenticated customer for integration tests."""
+    with _authenticated_client(
+        test_settings,
+        clean_database,
+        UserRole.CUSTOMER,
+    ) as test_client:
+        yield test_client
+
+
+@pytest.fixture
+def admin_client(
+    test_settings: Settings,
+    clean_database: Engine,
+) -> Iterator[TestClient]:
+    """Provide an authenticated administrator for integration tests."""
+    with _authenticated_client(
+        test_settings,
+        clean_database,
+        UserRole.ADMIN,
     ) as test_client:
         yield test_client

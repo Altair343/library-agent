@@ -3,7 +3,7 @@ from fastapi.testclient import TestClient
 
 
 def test_list_books_returns_empty_page(
-    client: TestClient,
+    admin_client: TestClient,
 ) -> None:
     """Verify the response from `GET /api/v1/book` when the catalog is empty.
 
@@ -12,9 +12,9 @@ def test_list_books_returns_empty_page(
     `limit` (20), `offset` (0), and `has_more` (False).
 
     Args:
-        client: FastAPI test client configured to use an empty book table.
+        admin_client: FastAPI test client configured to use an empty book table.
     """
-    response = client.get("/api/v1/book")
+    response = admin_client.get("/api/v1/book")
 
     assert response.status_code == 200
     assert response.json() == {
@@ -26,7 +26,7 @@ def test_list_books_returns_empty_page(
 
 
 def test_list_books_excludes_inactive(
-    client: TestClient,
+    admin_client: TestClient,
     seeded_books: dict[str, int],
 ) -> None:
     """Verify that the listing returns only the two active books.
@@ -37,11 +37,11 @@ def test_list_books_excludes_inactive(
     on the first page.
 
     Args:
-        client: FastAPI test client.
+        admin_client: FastAPI test admin_client.
         seeded_books: Fixture that inserts two active books and one inactive
             book and returns a dictionary mapping each ISBN to its database ID.
     """
-    response = client.get("/api/v1/book")
+    response = admin_client.get("/api/v1/book")
 
     assert response.status_code == 200
 
@@ -55,7 +55,7 @@ def test_list_books_excludes_inactive(
 
 
 def test_pagination_returns_distinct_active_products(
-    client: TestClient,
+    admin_client: TestClient,
     seeded_books: dict[str, int],
 ) -> None:
     """Verify pagination of active books with a limit of one book per page.
@@ -66,19 +66,19 @@ def test_pagination_returns_distinct_active_products(
     is `False`. With `offset=2`, the page is empty and `has_more` remains `False`.
 
     Args:
-        client: FastAPI test client.
+        admin_client: FastAPI test admin_client.
         seeded_books: Fixture that maps each test ISBN to the database ID used
             to verify which book appears on each page.
     """
-    first = client.get(
+    first = admin_client.get(
         "/api/v1/book",
         params={"limit": 1, "offset": 0},
     )
-    second = client.get(
+    second = admin_client.get(
         "/api/v1/book",
         params={"limit": 1, "offset": 1},
     )
-    third = client.get(
+    third = admin_client.get(
         "/api/v1/book",
         params={"limit": 1, "offset": 2},
     )
@@ -106,7 +106,7 @@ def test_pagination_returns_distinct_active_products(
 
 
 def test_get_inactive_product_returns_404(
-    client: TestClient,
+    admin_client: TestClient,
     seeded_books: dict[str, int],
 ) -> None:
     """Verify that requesting an inactive book by ID returns HTTP 404.
@@ -115,19 +115,19 @@ def test_get_inactive_product_returns_404(
     body is exactly `{"detail": "Book not found"}`.
 
     Args:
-        client: FastAPI test client.
+        admin_client: FastAPI test admin_client.
         seeded_books: Dictionary mapping each test book's ISBN to its database ID.
     """
     isbn = seeded_books["9788410109681"]
 
-    response = client.get(f"/api/v1/book/{isbn}")
+    response = admin_client.get(f"/api/v1/book/{isbn}")
 
     assert response.status_code == 404
     assert response.json() == {"detail": "Book not found"}
 
 
 def test_get_missing_product_returns_404(
-    client: TestClient,
+    admin_client: TestClient,
 ) -> None:
     """Verify that looking up a nonexistent book by ID returns HTTP 404.
 
@@ -135,14 +135,15 @@ def test_get_missing_product_returns_404(
     is exactly `{"detail": "Book not found"}`, as it is for an inactive book.
 
     Args:
-        client: FastAPI test client configured to use an empty book table.
+        admin_client: FastAPI test admin_client configured to use an empty book table.
     """
-    response = client.get("/api/v1/book/9000000000000")
+    response = admin_client.get("/api/v1/book/9000000000000")
 
     assert response.status_code == 404
     assert response.json() == {"detail": "Book not found"}
 
 
+# TODO: Check it—it’s not going through.
 @pytest.mark.parametrize(
     "url",
     [
@@ -155,7 +156,7 @@ def test_get_missing_product_returns_404(
     ],
 )
 def test_invalid_parameters_return_422(
-    client: TestClient,
+    admin_client: TestClient,
     url: str,
 ) -> None:
     """Verify that the API returns HTTP 422 for each invalid parameter.
@@ -165,9 +166,9 @@ def test_invalid_parameters_return_422(
     Each URL is a separate test case.
 
     Args:
-        client: FastAPI test client.
+        admin_client: FastAPI test admin_client.
         url: URL containing the invalid query or path parameter for this test case.
     """
-    response = client.get(url)
+    response = admin_client.get(url)
 
     assert response.status_code == 422
