@@ -28,6 +28,10 @@ class Book(Base):
             "length(trim(title)) > 0",
             name="title_not_blank",
         ),
+        CheckConstraint(
+            "loan >= 0 AND loan <= stock",
+            name="loan_within_stock",
+        ),
     )
 
     id: Mapped[int] = mapped_column(

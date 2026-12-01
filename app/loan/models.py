@@ -47,6 +47,12 @@ class BookLoan(Base):
             "due_at",
             postgresql_where=text("returned_at IS NULL"),
         ),
+        Index(
+            "ix_book_loan_user_history",
+            "user_id",
+            "borrowed_at",
+            "id",
+        ),
     )
 
     id: Mapped[int] = mapped_column(
