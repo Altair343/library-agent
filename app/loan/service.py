@@ -79,7 +79,7 @@ class LoanService:
                     status_code=status.HTTP_404_NOT_FOUND,
                 )
 
-            if book.loan <= 0:
+            if book.loan == book.stock:
                 raise LoanError(
                     detail="Book is out of loan.",
                     status_code=status.HTTP_409_CONFLICT,
@@ -103,7 +103,7 @@ class LoanService:
                 due_at=due_at,
             )
 
-            book.loan -= 1
+            book.loan += 1
 
             await self.session.flush()
 
@@ -168,7 +168,7 @@ class LoanService:
                 )
 
             loan.returned_at = datetime.now(UTC)
-            book.loan += 1
+            book.loan -= 1
 
             await self.session.flush()
 
