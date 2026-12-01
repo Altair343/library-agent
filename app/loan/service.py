@@ -79,7 +79,7 @@ class LoanService:
                     status_code=status.HTTP_404_NOT_FOUND,
                 )
 
-            if book.loan == book.stock:
+            if book.loan >= book.stock:
                 raise LoanError(
                     detail="Book is out of loan.",
                     status_code=status.HTTP_409_CONFLICT,
