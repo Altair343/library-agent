@@ -15,17 +15,17 @@ TEST_PASSWORD = "BpViz#868BI600000000"
 
 @pytest.fixture
 def auth_user_id(clean_database: Engine) -> UUID:
-    """Crea un cliente activo en la base de pruebas y devuelve su UUID.
+    """Create an active customer in the test database and return its UUID.
 
-    Registra `customer@example.com` con el rol `UserRole.CUSTOMER` y el hash
-    de `TEST_PASSWORD`. La transacción se confirma antes de devolver el UUID,
-    de modo que las peticiones a la API puedan consultar la cuenta.
+    Registers `customer@example.com` with the `UserRole.CUSTOMER` role and
+    the hash of `TEST_PASSWORD`. The transaction is committed before
+    returning the UUID, allowing API requests to query the account.
 
     Args:
-        clean_database: Motor de la base de pruebas donde se inserta el usuario.
+        clean_database: Test database engine where the user is inserted.
 
     Returns:
-        UUID: Identificador de la cuenta creada.
+        UUID: Identifier of the created account.
     """
     user_id = uuid4()
     password_hash = hash_password(TEST_PASSWORD)
@@ -49,20 +49,20 @@ def test_login_and_current_user(
     client: TestClient,
     auth_user_id: UUID,
 ) -> None:
-    """Verifica que un cliente puede iniciar sesión y consultar su identidad.
+    """Verify that a customer can log in and retrieve their identity.
 
-    Envía `CUSTOMER@example.com` aunque la cuenta está registrada en
-    minúsculas. Comprueba que el login responde con HTTP 200, el encabezado
-    `Cache-Control: no-store`, `token_type` igual a `bearer` y un valor
-    positivo de `expires_in`.
+    Sends `CUSTOMER@example.com` even though the account is registered
+    in lowercase. Checks that the login responds with HTTP 200, the
+    `Cache-Control: no-store` header, a `token_type` equal to `bearer`,
+    and a positive `expires_in` value.
 
-    Usa el token recibido para consultar `GET /api/v1/auth/me` y comprueba
-    que responde con HTTP 200 y un cuerpo que contiene exactamente el UUID
-    de la cuenta y el rol `customer`.
+    Uses the received token to request `GET /api/v1/auth/me` and verifies
+    that the response has HTTP 200 and a body containing exactly the
+    account UUID and the `customer` role.
 
     Args:
-        client: Cliente de pruebas de FastAPI.
-        auth_user_id: UUID del cliente activo que se espera identificar.
+        client: FastAPI test client.
+        auth_user_id: UUID of the active customer expected to be identified.
     """
     login = client.post(
         "/api/v1/auth/login",
@@ -104,19 +104,19 @@ def test_login_rejects_invalid_credentials(
     email: str,
     password: str,
 ) -> None:
-    """Verifica que ambos casos de credenciales inválidas reciben el mismo error.
+    """Verify that both invalid credential scenarios receive the same error.
 
-    Prueba por separado una contraseña incorrecta para la cuenta registrada
-    y un correo inexistente con la contraseña de prueba. En ambos casos,
-    el login debe responder con HTTP 401 y el cuerpo exacto
+    Separately tests an incorrect password for the registered account and
+    a non-existent email with the test password. In both cases, the login
+    must respond with HTTP 401 and the exact response body
     `{"detail": "Invalid email or password"}`.
 
     Args:
-        client: Cliente de pruebas de FastAPI.
-        auth_user_id: Fixture que crea la cuenta de referencia antes de
-            cada caso. La prueba solo necesita que la cuenta exista.
-        email: Correo enviado en el caso parametrizado.
-        password: Contraseña enviada en el caso parametrizado.
+        client: FastAPI test client.
+        auth_user_id: Fixture that creates the reference account before
+            each case. The test only requires the account to exist.
+        email: Email address submitted in the parameterized test case.
+        password: Password submitted in the parameterized test case.
     """
     response = client.post(
         "/api/v1/auth/login",
@@ -132,16 +132,16 @@ def test_signed_token_for_missing_user_is_rejected(
     test_settings: Settings,
     clean_database: Engine,
 ) -> None:
-    """Verifica que `/api/v1/auth/me` rechaza un token de un usuario inexistente.
+    """Verify that `/api/v1/auth/me` rejects a token belonging to a non-existent user.
 
-    Firma un token de acceso con la configuración de pruebas y un UUID
-    sin cuenta asociada. Comprueba que enviarlo como token Bearer al
-    endpoint protegido produce HTTP 401.
+    Signs an access token using the test configuration and a UUID
+    with no associated account. Checks that sending it as a Bearer token
+    to the protected endpoint results in HTTP 401.
 
     Args:
-        client: Cliente de pruebas de FastAPI.
-        test_settings: Configuración utilizada para firmar el token.
-        clean_database: Fixture que prepara la base de datos para el caso.
+        client: FastAPI test client.
+        test_settings: Configuration used to sign the token.
+        clean_database: Fixture that prepares the database for the test case.
     """
     token = create_access_token(uuid4(), test_settings)
 
@@ -159,18 +159,19 @@ def test_disabling_user_rejects_existing_token_and_login(
     clean_database: Engine,
     auth_user_id: UUID,
 ) -> None:
-    """Verifica que desactivar una cuenta impide usar su token e iniciar sesión.
+    """Verify that deactivating an account prevents its token from being used and blocks login.
 
-    Emite un token mientras la cuenta está activa y después confirma en la
-    base de datos el cambio a `is_active=False`. Comprueba que tanto la
-    consulta a `/api/v1/auth/me` con el token emitido previamente como un
-    nuevo login con las credenciales correctas reciben HTTP 401.
+    Issues an access token while the account is active, then commits the
+    change to `is_active=False` in the database. Checks that both the
+    request to `/api/v1/auth/me` using the previously issued token and
+    a new login attempt with valid credentials receive HTTP 401.
 
     Args:
-        client: Cliente de pruebas de FastAPI.
-        test_settings: Configuración utilizada para firmar el token.
-        clean_database: Motor utilizado para desactivar la cuenta.
-        auth_user_id: UUID de la cuenta que recibe el token y luego se desactiva.
+        client: FastAPI test client.
+        test_settings: Configuration used to sign the token.
+        clean_database: Database engine used to deactivate the account.
+        auth_user_id: UUID of the account that receives the token and is
+            subsequently deactivated.
     """
     token = create_access_token(auth_user_id, test_settings)
 
@@ -199,15 +200,16 @@ def test_disabling_user_rejects_existing_token_and_login(
 def test_login_validation_does_not_echo_password(
     client: TestClient,
 ) -> None:
-    """Verifica que el error de validación del login omite la contraseña enviada.
+    """Verify that login validation errors omit the submitted password.
 
-    Envía una contraseña de 129 caracteres, uno más que el máximo admitido.
-    Comprueba que la API responde con HTTP 422 y el cuerpo exacto
-    `{"detail": "Invalid authentication request"}`. También verifica que
-    la contraseña completa está ausente del texto de la respuesta.
+    Sends a 129-character password, one character longer than the
+    maximum allowed length. Checks that the API responds with HTTP 422
+    and the exact response body
+    `{"detail": "Invalid authentication request"}`. Also verifies that
+    the complete password is absent from the response text.
 
     Args:
-        client: Cliente de pruebas de FastAPI.
+        client: FastAPI test client.
     """
     password = "x" * 129
 
