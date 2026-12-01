@@ -66,6 +66,12 @@ class Book(Base):
         server_default=text("0"),
     )
 
+    loan: Mapped[int] = mapped_column(
+        Integer,
+        nullable=False,
+        server_default=text("0"),
+    )
+
     date_publication: Mapped[str | None] = mapped_column(
         Text,
         nullable=True,

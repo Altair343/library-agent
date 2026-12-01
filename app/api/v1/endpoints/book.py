@@ -9,10 +9,15 @@ from app.book.repository import BookRepository
 from app.book.schemas import BookCreate, BookPage, BookRead, BookUpdate
 from app.core.exceptions import BookError
 
-router = APIRouter(dependencies=[Depends(get_current_user)])
+router = APIRouter()
 
 
-@router.get("", response_model=BookPage, status_code=status.HTTP_200_OK)
+@router.get(
+    "",
+    response_model=BookPage,
+    dependencies=[Depends(get_current_user)],
+    status_code=status.HTTP_200_OK,
+)
 async def list_books(
     session: SessionDep,
     limit: Annotated[int, Query(ge=1, le=100)] = 20,
@@ -33,7 +38,12 @@ async def list_books(
     )
 
 
-@router.get("/{isbn}", response_model=BookRead, status_code=status.HTTP_200_OK)
+@router.get(
+    "/{isbn}",
+    response_model=BookRead,
+    dependencies=[Depends(get_current_user)],
+    status_code=status.HTTP_200_OK,
+)
 async def get_book(
     isbn: Annotated[str, Path(min_length=1)],
     service: BookServiceDep,
