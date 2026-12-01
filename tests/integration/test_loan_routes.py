@@ -1,18 +1,17 @@
+from collections.abc import Sequence
+from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta
+from threading import Barrier
+from unittest.mock import patch
 
+import pytest
 from fastapi.testclient import TestClient
-from sqlalchemy import select, update
+from sqlalchemy import select, text, update
 from sqlalchemy.engine import Engine
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.book.models import Book
 from app.loan.models import BookLoan
-from concurrent.futures import ThreadPoolExecutor
-from threading import Barrier
-from unittest.mock import patch
-import pytest
-from collections.abc import Sequence
-from sqlalchemy import text
-from sqlalchemy.ext.asyncio import AsyncSession
 
 
 def test_customer_can_create_loan(
@@ -190,9 +189,7 @@ def test_concurrent_customers_cannot_borrow_the_last_book(
 
     with clean_database.begin() as connection:
         connection.execute(
-            update(Book)
-            .where(Book.id == book_id)
-            .values(stock=1, loan=0)
+            update(Book).where(Book.id == book_id).values(stock=1, loan=0)
         )
 
     barrier = Barrier(2)
@@ -234,6 +231,7 @@ def test_concurrent_customers_cannot_borrow_the_last_book(
     assert book.loan == 1
     assert len(loans) == 1
 
+
 def test_concurrent_requests_cannot_exceed_active_loan_limit(
     reader_client: TestClient,
     clean_database: Engine,
@@ -246,9 +244,7 @@ def test_concurrent_requests_cannot_exceed_active_loan_limit(
     # Increase the physical stock to allow all five loans.
     with clean_database.begin() as connection:
         connection.execute(
-            update(Book)
-            .where(Book.id == book_id)
-            .values(stock=10, loan=0)
+            update(Book).where(Book.id == book_id).values(stock=10, loan=0)
         )
 
     # Create four active loans for the authenticated customer.
@@ -302,6 +298,7 @@ def test_concurrent_requests_cannot_exceed_active_loan_limit(
     assert book.stock == 10
     assert book.loan == 5
 
+
 def test_concurrent_returns_only_decrement_book_loan_once(
     reader_client: TestClient,
     clean_database: Engine,
@@ -325,9 +322,7 @@ def test_concurrent_returns_only_decrement_book_loan_once(
     def return_loan() -> int:
         barrier.wait()
 
-        response = reader_client.patch(
-            f"/api/v1/loan/{loan_id}/return"
-        )
+        response = reader_client.patch(f"/api/v1/loan/{loan_id}/return")
         return response.status_code
 
     with ThreadPoolExecutor(max_workers=2) as executor:
@@ -340,9 +335,7 @@ def test_concurrent_returns_only_decrement_book_loan_once(
 
     with clean_database.connect() as connection:
         loan = connection.execute(
-            select(BookLoan.returned_at).where(
-                BookLoan.id == loan_id
-            )
+            select(BookLoan.returned_at).where(BookLoan.id == loan_id)
         ).scalar_one()
 
         book_loan_count = connection.execute(
@@ -351,6 +344,7 @@ def test_concurrent_returns_only_decrement_book_loan_once(
 
     assert loan is not None
     assert book_loan_count == 0
+
 
 def test_create_loan_rolls_back_inventory_when_loan_creation_fails(
     reader_client: TestClient,
@@ -386,6 +380,7 @@ def test_create_loan_rolls_back_inventory_when_loan_creation_fails(
     assert book.stock == 2
     assert book.loan == 0
     assert loans == []
+
 
 def test_create_loan_rolls_back_loan_and_inventory_when_final_flush_fails(
     reader_client: TestClient,
@@ -448,6 +443,7 @@ def test_create_loan_rolls_back_loan_and_inventory_when_final_flush_fails(
     assert book.loan == 0
     assert loan_count == 0
 
+
 @pytest.mark.parametrize(
     "payload",
     [
@@ -469,6 +465,7 @@ def test_create_loan_rejects_invalid_payload(
 
     assert response.status_code == 422
 
+
 def test_customer_cannot_return_another_customers_loan(
     reader_client: TestClient,
     another_reader_client: TestClient,
@@ -488,9 +485,7 @@ def test_customer_cannot_return_another_customers_loan(
 
     loan_id = create_response.json()["id"]
 
-    response = reader_client.patch(
-        f"/api/v1/loan/{loan_id}/return"
-    )
+    response = reader_client.patch(f"/api/v1/loan/{loan_id}/return")
 
     assert response.status_code == 404
 
