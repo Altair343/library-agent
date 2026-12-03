@@ -59,3 +59,17 @@ uv run python -m scripts.create_user --email cliente@example.com --role customer
 - Swagger UI: [http://127.0.0.1:8000/docs](http://127.0.0.1:8000/docs)
 - Doc: [http://127.0.0.1:8000/redoc](http://127.0.0.1:8000/redoc)
 - Process status: [http://127.0.0.1:8000/health](http://127.0.0.1:8000/health)
+
+# Structured Responses.
+We will use the following categories:
+
+| `kind` | Meaning |
+|---|---|
+| `general_guidance` | General guidance or a response based on the conversation |
+| `clarification` | Requires additional information from the user |
+| `requires_store_data` | Requires querying the catalog, inventory, or store documents |
+
+| Campo | Uso |
+|---|---|
+| `assistant_message` | Text used to reconstruct the conversation history |
+| `assistant_payload` | Complete response used for retries |
