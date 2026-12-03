@@ -1,4 +1,4 @@
-from typing import Self
+from typing import Literal, Self
 from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
@@ -26,5 +26,45 @@ class AssistantMessageRequest(BaseModel):
         return self
 
 
-class AssistantMessageResponse(BaseModel):
+AnswerKind = Literal[
+    "general_guidance",
+    "clarification",
+    "requires_store_data",
+    "catalog_answer",
+    "action_proposal",
+    "policy_answer",
+    "knowledge_answer",
+]
+
+
+class AssistantModelOutput(BaseModel):
+    """
+    El modelo siempre debe generar una categoría.
+    """
+
+    model_config = ConfigDict(extra="forbid")
+
     answer: str
+    kind: AnswerKind
+
+    knowledge_source_ids: list[str] = Field(
+        default_factory=list,
+        max_length=6,
+    )
+
+
+class AssistantMessageResponse(BaseModel):
+    """
+    Allows `kind=null` when retrieving older responses created before this change.
+    """
+
+    model_config = ConfigDict(extra="forbid")
+
+    answer: str
+    kind: AnswerKind | None = None
+
+    knowledge_searches: int = Field(
+        default=0,
+        ge=0,
+        le=2,
+    )

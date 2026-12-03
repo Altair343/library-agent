@@ -6,10 +6,15 @@ from agents import (
     OpenAIResponsesModel,
     RunConfig,
     Runner,
+    TResponseInputItem,
 )
 from openai import AsyncOpenAI
 
 from app.assistant.prompts import LIBRARY_ASSISTANT_INSTRUCTIONS
+from app.assistant.schemas import (
+    AssistantMessageResponse,
+    AssistantModelOutput,
+)
 from app.core.config import Settings
 from app.core.exceptions import InvalidAssistantOutputError
 
@@ -52,38 +57,87 @@ class AssistantService:
                 max_tokens=settings.ai_max_output_tokens,
                 store=False,
             ),
+            output_type=AssistantModelOutput,
         )
 
-    async def reply(self, message: str) -> str:
-        """Send a message to the agent and return its text response.
+    async def reply(
+        self,
+        message: str,
+        *,
+        history: list[tuple[str, str]] | None = None,
+    ) -> AssistantMessageResponse:
+        """Generates an assistant response using the provided conversation history.
 
-        Run the agent for at most one turn with tracing disabled. Check that the
-        final output is a string containing at least one non-whitespace character.
+        Converts the conversation history into the input format expected by the
+        agent, appends the current user message, and executes the agent within the
+        configured timeout.
+
+        The agent is allowed a single execution turn, and tracing is disabled
+        for this run. The final output is validated to ensure it has the expected
+        type and contains a non-empty answer before being returned.
 
         Args:
-            message: Message to pass to the agent as input.
+            message: Current user message to be processed by the assistant.
+            history: Optional conversation history represented as a list of
+                `(user_message, assistant_message)` pairs, ordered from oldest
+                to most recent. Defaults to `None`.
 
         Returns:
-            str: The agent's response with leading and trailing whitespace removed.
+            An `AssistantMessageResponse` containing the generated answer and
+            its classification.
 
         Raises:
-            TimeoutError: If the run exceeds the timeout set by `ai_timeout_seconds`.
-            InvalidAssistantOutputError: If the final output is not a string, is
-                empty, or contains only whitespace.
+            TimeoutError: If the agent execution exceeds the configured timeout.
+            InvalidAssistantOutputError: If the agent returns an unexpected
+                output type or an empty answer.
+            AgentsException: If the agent execution fails.
         """
+        items: list[TResponseInputItem] = []
+
+        for user_message, assistant_message in history or []:
+            items.append(
+                {
+                    "role": "user",
+                    "content": user_message,
+                }
+            )
+            items.append(
+                {
+                    "role": "assistant",
+                    "content": assistant_message,
+                }
+            )
+
+        items.append(
+            {
+                "role": "user",
+                "content": message,
+            }
+        )
+
         async with asyncio.timeout(self.timeout_seconds):
             result = await Runner.run(
                 self.agent,
-                input=message,
+                input=items,
                 max_turns=1,
                 run_config=RunConfig(
                     tracing_disabled=True,
                 ),
             )
 
-        answer = result.final_output
+        output = result.final_output
 
-        if not isinstance(answer, str) or not answer.strip():
-            raise InvalidAssistantOutputError("Expected a non-empty text response")
+        if not isinstance(output, AssistantModelOutput):
+            raise InvalidAssistantOutputError(
+                "Assistant returned an unexpected output type"
+            )
 
-        return answer.strip()
+        answer = output.answer.strip()
+
+        if not answer:
+            raise InvalidAssistantOutputError("Assistant returned an empty answer")
+
+        return AssistantMessageResponse(
+            answer=answer,
+            kind=output.kind,
+        )

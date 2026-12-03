@@ -150,6 +150,8 @@ def clean_database(migrated_database: Engine) -> Iterator[Engine]:
             book_loan,
             book_genre,
             book,
+            conversations,
+            conversation_turns,
             genre,
             users
         RESTART IDENTITY
@@ -287,7 +289,7 @@ def _authenticated_client(
     email: str | None = None,
 ) -> Generator[TestClient, None, None]:
     """Create an active test user, log in, and yield a Bearer-authenticated client."""
-    email= email or f"{role.value}@example.com"
+    email = email or f"{role.value}@example.com"
     password_hash = hash_password(TEST_LOGIN_PASSWORD)
 
     # Commit before login so the API can read the user from its own session.
@@ -357,6 +359,7 @@ def reader_client(
     ) as test_client:
         yield test_client
 
+
 @pytest.fixture
 def another_reader_client(
     test_settings: Settings,
@@ -367,7 +370,7 @@ def another_reader_client(
         test_settings,
         clean_database,
         UserRole.CUSTOMER,
-        email="another-customer@example.com"
+        email="another-customer@example.com",
     ) as test_client:
         yield test_client
 

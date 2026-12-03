@@ -8,6 +8,7 @@ from app.db.base import Base
 from app.book import models as Book  # noqa: F401
 from app.users.models import User  # noqa: F401
 from app.loan.models import BookLoan # noqa: F401
+from app.conversations import models as conversation_models # noqa: F401
 
 # this is the Alembic Config object, which provides
 # access to the values within the .ini file in use.

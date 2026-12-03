@@ -28,3 +28,15 @@ class InvalidAccessTokenError(Exception):
 
 class InvalidAssistantOutputError(Exception):
     pass
+
+
+class ConversationNotFoundError(Exception):
+    pass
+
+
+class ConversationConflictError(Exception):
+    pass
+
+
+class IdempotencyConflictError(Exception):
+    pass
