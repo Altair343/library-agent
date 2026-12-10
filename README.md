@@ -614,9 +614,37 @@ uv run mypy app
 ```
 
 ## Docker
+Building the image (optional)
+```powershell
+docker build -t library-agent:latest .
+```
+
 ```powershell
 docker-compose up -d --build
 ```
+
+1.5 Run the migrations.
+Enter the API container:
+```powershell
+docker exec -it library_agent_api bash
+```
+
+Then review the revisions and, if everything looks correct, apply the migration.
+```powershell
+python -m alembic upgrade head
+```
+
+## Accounts
+Create the first accounts <br>
+Administrator:
+```powershell
+uv run python -m scripts.create_user --email admin@example.com --role admin
+```
+Customer:
+```powershell
+uv run python -m scripts.create_user --email cliente@example.com --role customer
+```
+
 ## TEST
 ```powershell
 docker compose -f compose.test.yaml up -d --wait
@@ -642,17 +670,6 @@ uv run python -m pytest tests/integration/test_loan_routes.py -v
 uv run python -m pytest tests/unit/test_auth.py -v
 uv run python -m pytest tests/unit/test_user_credentials.py -v
 uv run python -m pytest tests/unit/test_assistant_http.py -v
-```
-
-## Accounts
-Create the first accounts <br>
-Administrator:
-```powershell
-uv run python -m scripts.create_user --email admin@example.com --role admin
-```
-Customer:
-```powershell
-uv run python -m scripts.create_user --email cliente@example.com --role customer
 ```
 
 ## Verify the local API

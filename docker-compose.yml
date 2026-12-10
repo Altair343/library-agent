@@ -1,6 +1,22 @@
-name: shop-agent
+name: library-agent
 
 services:
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: library_agent_api
+    restart: unless-stopped
+    ports:
+      - "8000:8000"
+    env_file:
+      - .env
+    networks:
+      - api_network
+    depends_on:
+      library_db_postgres:
+        condition: service_healthy
+
   library_db_postgres:
     image: ${LIBRARY_POSTGRES_IMAGE:?Define LIBRARY_POSTGRES_IMAGE}
     container_name: db_postgres
@@ -19,8 +35,14 @@ services:
       timeout: 5s
       retries: 10
       start_period: 10s
+    networks:
+      - api_network
     volumes:
       - postgres_data:/var/lib/postgresql/data
+
+networks:
+  api_network:
+    driver: bridge
 
 volumes:
   postgres_data:
