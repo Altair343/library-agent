@@ -21,8 +21,8 @@ dependencies = [
     "uvicorn[standard]>=0.54.0",
 ]
 
-[project.scripts]
-library-agent = "library_agent:main"
+[tool.uv]
+package = false
 
 [build-system]
 requires = ["uv_build>=0.13.8,<0.14.0"]
