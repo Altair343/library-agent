@@ -1,5 +1,10 @@
 # library-agent
 
+## Download the project dependencies
+```powershell
+uv sync
+```
+
 ## Start the service
 ```powershell
 uv run uvicorn app.main:create_app --factory --reload
