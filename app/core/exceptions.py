@@ -40,3 +40,11 @@ class ConversationConflictError(Exception):
 
 class IdempotencyConflictError(Exception):
     pass
+
+
+class CatalogToolError(Exception):
+    pass
+
+
+class CatalogInputError(CatalogToolError):
+    pass

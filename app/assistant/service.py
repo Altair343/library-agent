@@ -15,8 +15,14 @@ from app.assistant.schemas import (
     AssistantMessageResponse,
     AssistantModelOutput,
 )
+from app.assistant.tools import (
+    AssistantContext,
+    get_product_by_id,
+    search_books,
+)
 from app.core.config import Settings
 from app.core.exceptions import InvalidAssistantOutputError
+from app.db.session import Database
 
 
 class AssistantService:
@@ -31,6 +37,7 @@ class AssistantService:
         self,
         client: AsyncOpenAI,
         settings: Settings,
+        database: Database,
     ) -> None:
         """Configure the agent with the application's instructions and limits.
 
@@ -43,10 +50,12 @@ class AssistantService:
             settings: Application settings that specify the model (`ai_model`),
                 the maximum number of output tokens (`ai_max_output_tokens`),
                 and the timeout in seconds for each run (`ai_timeout_seconds`).
+            database:
         """
         self.timeout_seconds = settings.ai_timeout_seconds
+        self.database = database
 
-        self.agent: Agent[None] = Agent(
+        self.agent: Agent[AssistantContext] = Agent(
             name="LibraryAssistant",
             instructions=LIBRARY_ASSISTANT_INSTRUCTIONS,
             model=OpenAIResponsesModel(
@@ -56,8 +65,13 @@ class AssistantService:
             model_settings=ModelSettings(
                 max_tokens=settings.ai_max_output_tokens,
                 store=False,
+                parallel_tool_calls=False,
             ),
             output_type=AssistantModelOutput,
+            tools=[
+                search_books,
+                get_product_by_id,
+            ],
         )
 
     async def reply(
@@ -93,6 +107,9 @@ class AssistantService:
             AgentsException: If the agent execution fails.
         """
         items: list[TResponseInputItem] = []
+        context = AssistantContext(
+            database=self.database,
+        )
 
         for user_message, assistant_message in history or []:
             items.append(
@@ -119,7 +136,8 @@ class AssistantService:
             result = await Runner.run(
                 self.agent,
                 input=items,
-                max_turns=1,
+                context=context,
+                max_turns=8,
                 run_config=RunConfig(
                     tracing_disabled=True,
                 ),
@@ -137,7 +155,13 @@ class AssistantService:
         if not answer:
             raise InvalidAssistantOutputError("Assistant returned an empty answer")
 
+        if output.kind == "catalog_answer" and not context.catalog_results:
+            raise InvalidAssistantOutputError(
+                "Catalog answer requires a successful catalog lookup"
+            )
+
         return AssistantMessageResponse(
             answer=answer,
             kind=output.kind,
+            catalog_results=context.catalog_results,
         )

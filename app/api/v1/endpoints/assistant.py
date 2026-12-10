@@ -17,6 +17,8 @@ from app.conversations.chat_service import (
     ConversationChatService,
 )
 from app.core.exceptions import (
+    CatalogInputError,
+    CatalogToolError,
     ConversationConflictError,
     ConversationNotFoundError,
     IdempotencyConflictError,
@@ -141,6 +143,18 @@ async def send_message(
         raise HTTPException(
             status_code=502,
             detail="Assistant provider request failed",
+        ) from None
+    except CatalogToolError:
+        logger.warning("Catalog tool execution failed")
+
+        raise HTTPException(
+            status_code=503,
+            detail="Catalog lookup temporarily unavailable",
+        ) from None
+    except CatalogInputError:
+        raise HTTPException(
+            status_code=502,
+            detail="Assistant generated invalid catalog arguments",
         ) from None
     except (
         MaxTurnsExceeded,

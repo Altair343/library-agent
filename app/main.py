@@ -52,6 +52,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                     application.state.assistant_service = AssistantService(
                         client=openai_client,
                         settings=config,
+                        database=database,
                     )
 
                 yield

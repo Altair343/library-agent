@@ -3,6 +3,8 @@ from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
+from app.book.tool_schemas import CatalogSearchResult
+
 
 class AssistantMessageRequest(BaseModel):
     model_config = ConfigDict(
@@ -39,7 +41,7 @@ AnswerKind = Literal[
 
 class AssistantModelOutput(BaseModel):
     """
-    El modelo siempre debe generar una categoría.
+    The model must always generate a category.
     """
 
     model_config = ConfigDict(extra="forbid")
@@ -62,7 +64,9 @@ class AssistantMessageResponse(BaseModel):
 
     answer: str
     kind: AnswerKind | None = None
-
+    catalog_results: list[CatalogSearchResult] = Field(
+        default_factory=list,
+    )
     knowledge_searches: int = Field(
         default=0,
         ge=0,
