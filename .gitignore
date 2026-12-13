@@ -26,3 +26,13 @@ htmlcov/
 
 #GIT
 /artifacts/ci/
+
+# Terraform
+**/.terraform/*
+*.tfstate
+*.tfstate.*
+*.tfplan
+*.tfvars
+!example.tfvars
+.terraformrc
+terraform.rc
