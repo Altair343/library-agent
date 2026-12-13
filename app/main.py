@@ -14,6 +14,7 @@ from app.db.session import Database
 
 def create_app(settings: Settings | None = None) -> FastAPI:
     config = settings if settings is not None else get_settings()
+    docs_enabled = config.environment != "production"
 
     if config.ai_enabled and (
         config.openai_api_key is None
@@ -22,7 +23,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         raise ValueError("LIBRARY_OPENAI_API_KEY is required when AI is enabled")
 
     if config.jwt_secret is None:
-        raise ValueError("LIBRARY_JWT_SECRET is required when AI is enabled")
+        raise ValueError("LIBRARY_JWT_SECRET is required")
 
     @asynccontextmanager
     async def lifespan(application: FastAPI) -> AsyncGenerator[None, None]:
@@ -64,6 +65,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app = FastAPI(
         title=config.app_name,
         debug=config.debug and config.environment == "local",
+        docs_url="/docs" if docs_enabled else None,
+        redoc_url="/redoc" if docs_enabled else None,
+        openapi_url="/openapi.json" if docs_enabled else None,
         lifespan=lifespan,
     )
     app.state.settings = config
