@@ -1,0 +1,13 @@
+{
+    default_sni 3.15.63.137
+}
+
+3.15.63.137 {
+    tls {
+        issuer acme {
+            profile shortlived
+        }
+    }
+
+    reverse_proxy api:8000
+}

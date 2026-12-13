@@ -21,7 +21,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     ):
         raise ValueError("LIBRARY_OPENAI_API_KEY is required when AI is enabled")
 
-    if config.ai_enabled and config.jwt_secret is None:
+    if config.jwt_secret is None:
         raise ValueError("LIBRARY_JWT_SECRET is required when AI is enabled")
 
     @asynccontextmanager
