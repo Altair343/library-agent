@@ -1,8 +1,8 @@
 {
-    default_sni 3.15.63.137
+    default_sni 77.112.165.69
 }
 
-3.15.63.137 {
+77.112.165.69 {
     tls {
         issuer acme {
             profile shortlived
