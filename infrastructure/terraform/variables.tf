@@ -41,6 +41,11 @@ variable "db_instance_class" {
   type        = string
 }
 
+variable "database_secret" {
+  description = "database secrets."
+  type        = string
+}
+
 variable "ec2_instance_type" {
   description = "EC2 instance type for the application server."
   type        = string

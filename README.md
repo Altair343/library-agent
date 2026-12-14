@@ -646,7 +646,7 @@ uv run python -m scripts.create_user --email cliente@example.com --role customer
 ```
 
 ## TEST
-```powershell
+```bash
 docker compose -f compose.test.yaml up -d --wait
 ```
 Comprehensive code quality
@@ -655,7 +655,6 @@ uv run ruff check tests --fix
 uv run ruff format tests
 uv run mypy tests
 ```
-
 Execute tests
 ```powershell
 uv run python -m pytest -v

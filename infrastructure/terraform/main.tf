@@ -266,7 +266,7 @@ resource "aws_iam_role_policy" "database_secret" {
           "secretsmanager:GetSecretValue"
         ]
 
-        Resource = "arn:aws:secretsmanager:us-east-2:072270723262:secret:library-agent/production/database-NJEbaA"
+        Resource = var.database_secret
       }
     ]
   })
