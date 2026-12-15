@@ -10,7 +10,14 @@ from app.book.tool_schemas import CatalogSearchResult
 from app.core.exceptions import CatalogToolError
 from app.db.session import Database
 
+from pydantic import Field
+from typing import Annotated
+
 MAX_CATALOG_CALLS = 2
+CatalogQuery = Annotated[
+    str,
+    Field(min_length=1, max_length=80),
+]
 
 
 @dataclass
@@ -52,7 +59,7 @@ def _take_catalog_call(state: AssistantContext) -> None:
 @function_tool(failure_error_function=None)
 async def search_books(
     context: RunContextWrapper[AssistantContext],
-    query: str,
+    query: CatalogQuery,
 ) -> str:
     """Search the book catalog using the provided query.
 
