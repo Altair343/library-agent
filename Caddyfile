@@ -1,8 +1,8 @@
 {
-    default_sni 77.112.165.69
+    default_sni EC2_PUBLIC_IP
 }
 
-77.112.165.69 {
+EC2_PUBLIC_IP {
     tls {
         issuer acme {
             profile shortlived
